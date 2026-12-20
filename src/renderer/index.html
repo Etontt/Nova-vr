@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nova VR</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">N</div>
+        <div>
+          <div class="brand-name">Nova VR</div>
+          <div class="brand-subtitle">PC COMPANION</div>
+        </div>
+      </div>
+      <div class="status-pill" id="server-status">
+        <span class="status-dot"></span>
+        <span id="server-status-text">Starting</span>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <section class="card hero">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">LIVE SCENE</p>
+            <h2>Your VR world</h2>
+          </div>
+          <span class="fps-badge"><span id="fps">0</span> FPS</span>
+        </div>
+        <div class="preview">
+          <iframe src="../scene/scene.html" title="Nova VR scene preview"></iframe>
+          <div class="preview-overlay"><span class="live-dot"></span> STREAM READY</div>
+        </div>
+      </section>
+
+      <aside class="side-column">
+        <section class="card connection-card">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">CONNECTION</p>
+              <h2>Phone pairing</h2>
+            </div>
+            <span class="step-badge">2 DEVICES</span>
+          </div>
+          <div class="field-label">Pairing code</div>
+          <button class="pairing-code" id="pairing-code" title="Generate a new pairing code">------</button>
+          <p class="hint">Tap the code to generate a new one.</p>
+          <div class="field-label">PC address on this Wi-Fi</div>
+          <div class="address-list" id="address-list"><span class="muted">Detecting...</span></div>
+          <div class="port-row">
+            <label for="port">Port</label>
+            <input id="port" type="number" min="1024" max="65535" value="8765">
+            <button id="restart-server" class="secondary-button">Restart</button>
+          </div>
+        </section>
+
+        <section class="card motion-card">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">MOTION</p>
+              <h2>Phone orientation</h2>
+            </div>
+            <span class="device-status" id="device-status">No phone</span>
+          </div>
+          <div class="axis">
+            <span>Yaw</span>
+            <div class="axis-track"><div class="axis-fill" id="yaw-bar"></div></div>
+            <output id="yaw-value">0°</output>
+          </div>
+          <div class="axis">
+            <span>Pitch</span>
+            <div class="axis-track"><div class="axis-fill" id="pitch-bar"></div></div>
+            <output id="pitch-value">0°</output>
+          </div>
+          <div class="axis">
+            <span>Roll</span>
+            <div class="axis-track"><div class="axis-fill" id="roll-bar"></div></div>
+            <output id="roll-value">0°</output>
+          </div>
+        </section>
+      </aside>
+
+      <section class="card setup-card">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">GET STARTED</p>
+            <h2>Connect in three steps</h2>
+          </div>
+        </div>
+        <ol class="steps">
+          <li>
+            <span>1</span>
+            <div><strong>Join the same Wi-Fi</strong><p>Keep your PC and Android phone on one private network.</p></div>
+          </li>
+          <li>
+            <span>2</span>
+            <div><strong>Open Nova VR on your phone</strong><p>Enter the PC address and the pairing code shown here.</p></div>
+          </li>
+          <li>
+            <span>3</span>
+            <div><strong>Put your phone in VR mode</strong><p>Move your phone to look around the streamed scene.</p></div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="card devices-card">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">DEVICES</p>
+            <h2>Connected phones</h2>
+          </div>
+        </div>
+        <div id="device-list" class="device-list"><div class="empty-state">No phones connected yet.</div></div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Nova VR • SteamVR-style local prototype</span>
+      <span id="error-message" role="alert"></span>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
