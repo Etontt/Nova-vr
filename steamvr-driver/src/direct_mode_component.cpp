@@ -1,6 +1,7 @@
 #include "direct_mode_component.h"
 
 #include <ws2tcpip.h>
+#include <d3d11_4.h>
 
 #include <algorithm>
 #include <cstring>
