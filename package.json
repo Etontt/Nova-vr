@@ -8,10 +8,11 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.js",
-    "check": "node --check electron/main.js && node --check electron/preload.js && node --check electron/server.js && node --check src/renderer/app.js && node --check src/scene/scene.js",
+    "check": "node --check electron/main.js && node --check electron/preload.js && node --check electron/server.js && node --check electron/direct-mode-server.js && node --check src/renderer/app.js && node --check src/scene/scene.js",
     "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
+    "jpeg-js": "^0.4.4",
     "ws": "^8.18.0"
   },
   "devDependencies": {

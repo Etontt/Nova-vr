@@ -7,6 +7,7 @@
 #include <thread>
 
 #include "openvr_driver.h"
+#include "direct_mode_component.h"
 
 struct NovaPose {
     std::atomic<float> yaw{0.0f};
@@ -53,6 +54,7 @@ private:
     vr::HmdQuaternion_t QuaternionFromEuler(float yaw, float pitch, float roll) const;
 
     std::unique_ptr<NovaDisplayComponent> displayComponent_;
+    std::unique_ptr<NovaDirectModeComponent> directModeComponent_;
     std::string serialNumber_ = "nova-vr-phone";
     std::atomic<bool> active_{false};
     std::atomic<uint32_t> deviceIndex_{vr::k_unTrackedDeviceIndexInvalid};

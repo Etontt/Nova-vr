@@ -73,14 +73,14 @@ The installer is written to `dist-windows/Nova-VR-Setup-1.0.0.exe`.
 
 ## Custom OpenVR driver (experimental)
 
-The `steamvr-driver/` directory contains a Windows OpenVR HMD driver built against Valve's official OpenVR SDK. It receives phone orientation over loopback UDP and exposes a desktop display for Nova VR color capture.
+The `steamvr-driver/` directory contains a Windows OpenVR HMD driver built against Valve's official OpenVR SDK. It receives phone orientation over loopback UDP, implements the experimental OpenVR direct-mode interface, and sends color frames to the PC app over loopback TCP. The PC app converts them to JPEG and sends side-by-side video to the phone, with the left eye on the left half and the right eye on the right half.
 
 CI builds and packages the driver as `nova-vr-openvr-driver.zip`, embeds it in the Windows app package, and includes it in the Android APK assets. The driver DLL only runs on Windows and must be registered there. To install it manually:
 
 1. Extract the driver ZIP.
 2. Open SteamVR's `bin\win64` directory and run `vrpathreg.exe adddriver <extracted-path>\nova_vr`.
 3. Restart SteamVR and select the **Nova VR OpenVR HMD**.
-4. In the Nova VR PC app, enable **Use SteamVR display**, then connect the phone.
+4. In the Nova VR PC app, enable **Use SteamVR display**, then connect the phone on the same Wi-Fi. Keep the PC app running while SteamVR games render.
 
 This driver is experimental, is not official Valve software, and must be tested on your SteamVR PC.
 
