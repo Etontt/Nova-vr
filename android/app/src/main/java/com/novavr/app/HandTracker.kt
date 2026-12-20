@@ -65,6 +65,7 @@ class HandTracker(
             } finally {
                 bitmap.recycle()
             }
+        } catch (_: Throwable) {
         } finally {
             imageProxy.close()
         }
