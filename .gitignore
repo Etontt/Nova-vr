@@ -1,5 +1,7 @@
 node_modules/
 dist-windows/
+driver-package/
+android/app/src/main/assets/nova-vr-openvr-driver.zip
 *.log
 .DS_Store
 android/.gradle/

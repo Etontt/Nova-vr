@@ -6,12 +6,18 @@ on:
 
 jobs:
   android:
+    needs: driver
     runs-on: ubuntu-latest
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
+      - name: Download OpenVR driver package
+        uses: actions/download-artifact@v4
+        with:
+          name: nova-vr-openvr-driver
+          path: android/app/src/main/assets
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -38,9 +44,15 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
 
   windows:
+    needs: driver
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download OpenVR driver package
+        uses: actions/download-artifact@v4
+        with:
+          name: nova-vr-openvr-driver
+          path: driver-package
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
