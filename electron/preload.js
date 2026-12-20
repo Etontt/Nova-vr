@@ -1,0 +1,17 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('novaAPI', {
+  getState: () => ipcRenderer.invoke('nova:get-state'),
+  restart: (port) => ipcRenderer.invoke('nova:restart', port),
+  regenerate: () => ipcRenderer.invoke('nova:regenerate'),
+  onState: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('nova:state', listener);
+    return () => ipcRenderer.removeListener('nova:state', listener);
+  },
+  onError: (callback) => {
+    const listener = (_event, message) => callback(message);
+    ipcRenderer.on('nova:error', listener);
+    return () => ipcRenderer.removeListener('nova:error', listener);
+  }
+});
