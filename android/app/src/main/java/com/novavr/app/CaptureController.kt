@@ -7,15 +7,12 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.activity.ComponentActivity
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import java.util.concurrent.Executor
 import kotlin.concurrent.thread
 
 class CaptureController(
     private val activity: ComponentActivity,
-    private val previewView: PreviewView,
     private val onHandResult: (HandTrackingResult) -> Unit,
     private val onHandStatus: (String) -> Unit,
     private val onMicStatus: (String) -> Unit,
@@ -26,6 +23,8 @@ class CaptureController(
     private var cameraProvider: ProcessCameraProvider? = null
     private var audioRecord: AudioRecord? = null
     private var audioThread: Thread? = null
+    private var cameraGeneration = 0
+    private var cameraStarting = false
 
     @Volatile
     private var recording = false
@@ -37,35 +36,53 @@ class CaptureController(
             onHandStatus("Camera permission required")
             return
         }
-        if (cameraProvider != null) return
+        if (cameraProvider != null || cameraStarting) return
+        cameraStarting = true
+        val generation = ++cameraGeneration
         try {
             val tracker = HandTracker(activity, onHandResult)
-            tracker.start()
             handTracker = tracker
+            tracker.start()
             val future = ProcessCameraProvider.getInstance(activity)
             future.addListener({
+                if (generation != cameraGeneration) {
+                    runCatching { tracker.close() }
+                    cameraStarting = false
+                    return@addListener
+                }
                 try {
                     val provider = future.get()
                     cameraProvider = provider
-                    val preview = Preview.Builder().build()
-                    preview.setSurfaceProvider(previewView.surfaceProvider)
                     val analysis = tracker.createImageAnalysis()
                     provider.unbindAll()
-                    provider.bindToLifecycle(activity, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                    provider.bindToLifecycle(activity, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
                     onHandStatus("Camera ready")
-                } catch (error: Exception) {
+                } catch (error: Throwable) {
                     onHandStatus(error.localizedMessage ?: "Camera initialization failed")
+                } finally {
+                    cameraStarting = false
                 }
             }, mainExecutor)
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
+            cameraStarting = false
+            runCatching { handTracker?.close() }
+            handTracker = null
             onHandStatus(error.localizedMessage ?: "Camera initialization failed")
         }
     }
 
     fun stopCamera() {
-        cameraProvider?.unbindAll()
+        cameraGeneration += 1
+        cameraStarting = false
+        try {
+            cameraProvider?.unbindAll()
+        } catch (_: Throwable) {
+        }
         cameraProvider = null
-        handTracker?.close()
+        try {
+            handTracker?.close()
+        } catch (_: Throwable) {
+        }
         handTracker = null
         onHandStatus("Camera off")
     }
@@ -108,7 +125,7 @@ class CaptureController(
                     }
                 }
             }
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
             recording = false
             record.release()
             audioRecord = null
@@ -122,10 +139,16 @@ class CaptureController(
         audioRecord = null
         try {
             record?.stop()
-        } catch (_: IllegalStateException) {
+        } catch (_: Throwable) {
         }
-        record?.release()
-        audioThread?.join(200)
+        try {
+            record?.release()
+        } catch (_: Throwable) {
+        }
+        try {
+            audioThread?.join(200)
+        } catch (_: Throwable) {
+        }
         audioThread = null
         onMicStatus("Microphone off")
     }

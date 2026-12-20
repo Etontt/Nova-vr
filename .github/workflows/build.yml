@@ -26,6 +26,9 @@ jobs:
           fi
           yes | "$SDK_MANAGER" --licenses > /dev/null || true
           "$SDK_MANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Test Android launch
+        working-directory: android
+        run: ./gradlew testDebugUnitTest
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug
