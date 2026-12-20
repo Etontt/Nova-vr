@@ -2,7 +2,7 @@
 
 Nova VR is a separate Android phone app and Windows PC companion for a SteamVR-style, same-Wi-Fi VR prototype. The PC app streams a built-in animated Nova scene to the phone. The phone renders a stereo view and sends device orientation back to the PC.
 
-This is not an official SteamVR driver and does not stream SteamVR games yet.
+This is not an official SteamVR driver and does not stream SteamVR games yet. Valve SteamVR does not natively support Android phones as VR headsets; SteamVR phone streaming requires a third-party OpenVR driver or a custom driver.
 
 ## Features
 
@@ -19,7 +19,7 @@ This is not an official SteamVR driver and does not stream SteamVR games yet.
 - `electron/`: Windows PC application and local streaming server
 - `src/renderer/`: PC dashboard
 - `src/scene/`: animated scene streamed to the phone
-- `android/`: native Android application with a WebView VR client
+- `android/`: native Kotlin Android client with WebSocket streaming and stereo rendering
 - `tests/`: loopback-only server tests
 - `.github/workflows/`: APK and EXE build jobs
 

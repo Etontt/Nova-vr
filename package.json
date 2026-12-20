@@ -8,7 +8,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.js",
-    "check": "node --check electron/main.js && node --check electron/preload.js && node --check electron/server.js && node --check src/renderer/app.js && node --check src/scene/scene.js && node --check android/app/src/main/assets/app.js",
+    "check": "node --check electron/main.js && node --check electron/preload.js && node --check electron/server.js && node --check src/renderer/app.js && node --check src/scene/scene.js",
     "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
