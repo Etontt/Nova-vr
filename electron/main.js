@@ -1,7 +1,8 @@
-const { app, BrowserWindow, desktopCapturer, ipcMain } = require('electron');
+const { app, BrowserWindow, desktopCapturer, ipcMain, session } = require('electron');
 const dgram = require('node:dgram');
 const path = require('node:path');
 const { createNovaServer } = require('./server');
+const { WEBCAM_PORTS, encodeWebcamPose } = require('./pose-protocol');
 
 let mainWindow = null;
 let sceneWindow = null;
@@ -9,6 +10,9 @@ let server = null;
 let currentPort = 8765;
 let steamVrMode = false;
 let poseSocket = null;
+let webcamWindow = null;
+let webcamTrackingEnabled = false;
+const webcamSockets = new Map();
 
 function sendState(state) {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -58,6 +62,72 @@ function sendPoseToDriver(orientation) {
   packet.writeFloatLE(orientation.pitch, 4);
   packet.writeFloatLE(orientation.roll, 8);
   poseSocket.send(packet, 8766, '127.0.0.1');
+}
+
+function sendWebcamStatus(status) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('nova:webcam-status', status);
+  }
+}
+
+function getWebcamSocket(port) {
+  if (!webcamSockets.has(port)) {
+    const socket = dgram.createSocket('udp4');
+    socket.on('error', () => {});
+    webcamSockets.set(port, socket);
+  }
+  return webcamSockets.get(port);
+}
+
+function receiveWebcamPose(payload) {
+  const port = WEBCAM_PORTS[payload?.kind];
+  if (!webcamTrackingEnabled || !steamVrMode || !port) {
+    return;
+  }
+  try {
+    const packet = encodeWebcamPose(payload);
+    getWebcamSocket(port).send(packet, port, '127.0.0.1');
+  } catch (error) {
+    sendError(`Invalid webcam pose: ${error.message}`);
+  }
+}
+
+function createWebcamWindow() {
+  if (webcamWindow && !webcamWindow.isDestroyed()) {
+    return;
+  }
+  const webcamSession = session.fromPartition('nova-webcam');
+  webcamSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(permission === 'media' || permission === 'videoCapture');
+  });
+  webcamWindow = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'webcam-preload.js'),
+      partition: 'nova-webcam',
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  webcamWindow.loadFile(path.join(__dirname, '..', 'src', 'webcam', 'webcam.html'));
+  webcamWindow.webContents.on('did-finish-load', () => {
+    if (webcamWindow && !webcamWindow.isDestroyed() && webcamTrackingEnabled) {
+      webcamWindow.webContents.send('nova:webcam-command', { action: 'start' });
+    }
+  });
+  webcamWindow.on('closed', () => {
+    webcamWindow = null;
+  });
+}
+
+function setWebcamTracking(enabled) {
+  webcamTrackingEnabled = Boolean(enabled);
+  createWebcamWindow();
+  if (webcamWindow && !webcamWindow.isDestroyed()) {
+    webcamWindow.webContents.send('nova:webcam-command', { action: webcamTrackingEnabled ? 'start' : 'stop' });
+  }
+  sendWebcamStatus(webcamTrackingEnabled ? 'Starting webcam 6DoF' : 'Webcam 6DoF off');
+  return webcamTrackingEnabled;
 }
 
 function setSteamVrMode(enabled) {
@@ -172,6 +242,12 @@ ipcMain.handle('nova:steamvr-mode', (_event, enabled) => {
   return steamVrMode;
 });
 
+ipcMain.handle('nova:webcam-mode', (_event, enabled) => setWebcamTracking(Boolean(enabled)));
+
+ipcMain.on('nova:webcam-pose', (_event, payload) => receiveWebcamPose(payload));
+
+ipcMain.on('nova:webcam-status', (_event, status) => sendWebcamStatus(String(status).slice(0, 200)));
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
@@ -185,4 +261,11 @@ app.on('will-quit', () => {
   if (server) {
     server.stop();
   }
+  if (webcamWindow && !webcamWindow.isDestroyed()) {
+    webcamWindow.webContents.send('nova:webcam-command', { action: 'stop' });
+  }
+  for (const socket of webcamSockets.values()) {
+    socket.close();
+  }
+  webcamSockets.clear();
 });

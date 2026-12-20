@@ -1,4 +1,5 @@
 node_modules/
+src/webcam/runtime/
 dist-windows/
 driver-package/
 android/app/src/main/assets/nova-vr-openvr-driver.zip

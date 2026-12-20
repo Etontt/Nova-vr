@@ -25,6 +25,7 @@ vr::EVRInitError NovaHmdDevice::Activate(uint32_t unObjectId) {
     vr::VRProperties()->SetBoolProperty(container, vr::Prop_DisplayDebugMode_Bool, true);
     poseThread_ = std::thread(&NovaHmdDevice::PoseUpdateThread, this);
     receiveThread_ = std::thread(&NovaHmdDevice::ReceivePoseThread, this);
+    webcamReceiveThread_ = std::thread(&NovaHmdDevice::ReceiveWebcamPoseThread, this);
     return vr::VRInitError_None;
 }
 
@@ -48,10 +49,18 @@ vr::DriverPose_t NovaHmdDevice::GetPose() {
     vr::DriverPose_t pose{};
     pose.qWorldFromDriverRotation.w = 1.0f;
     pose.qDriverFromHeadRotation.w = 1.0f;
-    pose.qRotation = QuaternionFromEuler(pose_.yaw.load(), pose_.pitch.load(), pose_.roll.load());
-    pose.vecPosition[0] = 0.0f;
-    pose.vecPosition[1] = 1.6f;
-    pose.vecPosition[2] = 0.0f;
+    const bool webcamFresh = NovaPoseFresh(pose_);
+    if (webcamFresh) {
+        pose.qRotation = NovaQuaternionFromPose(pose_);
+        pose.vecPosition[0] = pose_.positionX.load();
+        pose.vecPosition[1] = 1.6f + pose_.positionY.load();
+        pose.vecPosition[2] = pose_.positionZ.load();
+    } else {
+        pose.qRotation = QuaternionFromEuler(pose_.yaw.load(), pose_.pitch.load(), pose_.roll.load());
+        pose.vecPosition[0] = 0.0f;
+        pose.vecPosition[1] = 1.6f;
+        pose.vecPosition[2] = 0.0f;
+    }
     pose.poseIsValid = true;
     pose.deviceIsConnected = true;
     pose.result = vr::TrackingResult_Running_OK;
@@ -66,6 +75,9 @@ void NovaHmdDevice::Deactivate() {
         }
         if (receiveThread_.joinable()) {
             receiveThread_.join();
+        }
+        if (webcamReceiveThread_.joinable()) {
+            webcamReceiveThread_.join();
         }
     }
     deviceIndex_ = vr::k_unTrackedDeviceIndexInvalid;
@@ -129,6 +141,48 @@ void NovaHmdDevice::ReceivePoseThread() {
             pose_.yaw.store(values[0]);
             pose_.pitch.store(values[1]);
             pose_.roll.store(values[2]);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    closesocket(socketHandle);
+    WSACleanup();
+}
+
+void NovaHmdDevice::ReceiveWebcamPoseThread() {
+    WSADATA data{};
+    if (WSAStartup(MAKEWORD(2, 2), &data) != 0) {
+        return;
+    }
+    SOCKET socketHandle = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (socketHandle == INVALID_SOCKET) {
+        WSACleanup();
+        return;
+    }
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = htons(webcamPort_);
+    if (bind(socketHandle, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == SOCKET_ERROR) {
+        closesocket(socketHandle);
+        WSACleanup();
+        return;
+    }
+    u_long nonBlocking = 1;
+    ioctlsocket(socketHandle, FIONBIO, &nonBlocking);
+    while (active_) {
+        char packet[32]{};
+        sockaddr_in sender{};
+        int senderSize = sizeof(sender);
+        const int received = recvfrom(
+            socketHandle,
+            packet,
+            sizeof(packet),
+            0,
+            reinterpret_cast<sockaddr*>(&sender),
+            &senderSize
+        );
+        if (received == static_cast<int>(sizeof(packet))) {
+            NovaDecodeWebcamPose(packet, received, pose_);
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }

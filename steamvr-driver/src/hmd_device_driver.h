@@ -7,12 +7,7 @@
 #include <thread>
 
 #include "openvr_driver.h"
-
-struct NovaPose {
-    std::atomic<float> yaw{0.0f};
-    std::atomic<float> pitch{0.0f};
-    std::atomic<float> roll{0.0f};
-};
+#include "pose_common.h"
 
 class NovaDisplayComponent final : public vr::IVRDisplayComponent {
 public:
@@ -50,6 +45,7 @@ public:
 private:
     void PoseUpdateThread();
     void ReceivePoseThread();
+    void ReceiveWebcamPoseThread();
     vr::HmdQuaternion_t QuaternionFromEuler(float yaw, float pitch, float roll) const;
 
     std::unique_ptr<NovaDisplayComponent> displayComponent_;
@@ -58,6 +54,8 @@ private:
     std::atomic<uint32_t> deviceIndex_{vr::k_unTrackedDeviceIndexInvalid};
     std::thread poseThread_;
     std::thread receiveThread_;
+    std::thread webcamReceiveThread_;
     NovaPose pose_;
     uint16_t port_ = 8766;
+    uint16_t webcamPort_ = 8770;
 };
