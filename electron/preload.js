@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('novaAPI', {
   restart: (port) => ipcRenderer.invoke('nova:restart', port),
   regenerate: () => ipcRenderer.invoke('nova:regenerate'),
   setSteamVrMode: (enabled) => ipcRenderer.invoke('nova:steamvr-mode', enabled),
+  setWebcamMode: (enabled) => ipcRenderer.invoke('nova:webcam-mode', enabled),
   onState: (callback) => {
     const listener = (_event, state) => callback(state);
     ipcRenderer.on('nova:state', listener);
@@ -24,5 +25,10 @@ contextBridge.exposeInMainWorld('novaAPI', {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('nova:hand', listener);
     return () => ipcRenderer.removeListener('nova:hand', listener);
+  },
+  onWebcamStatus: (callback) => {
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on('nova:webcam-status', listener);
+    return () => ipcRenderer.removeListener('nova:webcam-status', listener);
   }
 });

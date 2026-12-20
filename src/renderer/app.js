@@ -14,6 +14,8 @@ const elements = {
   enableAudio: document.getElementById('enable-audio'),
   steamVrButton: document.getElementById('steamvr-mode'),
   steamVrStatus: document.getElementById('steamvr-status'),
+  webcamButton: document.getElementById('webcam-mode'),
+  webcamStatus: document.getElementById('webcam-status'),
   error: document.getElementById('error-message')
 };
 
@@ -258,6 +260,28 @@ elements.steamVrButton.addEventListener('click', async () => {
   }
 });
 
+let webcamMode = false;
+
+function renderWebcamMode(enabled, status) {
+  webcamMode = enabled;
+  elements.webcamButton.textContent = enabled ? 'Disable webcam 6DoF' : 'Enable webcam 6DoF';
+  elements.webcamButton.classList.toggle('active', enabled);
+  elements.webcamStatus.textContent = status || (enabled ? 'Webcam 6DoF starting' : 'Webcam 6DoF off');
+}
+
+elements.webcamButton.addEventListener('click', async () => {
+  if (!window.novaAPI) {
+    showError('Open Nova VR through the Electron PC app.');
+    return;
+  }
+  try {
+    const enabled = await window.novaAPI.setWebcamMode(!webcamMode);
+    renderWebcamMode(enabled);
+  } catch (error) {
+    showError(error.message);
+  }
+});
+
 drawHands([]);
 
 if (window.novaAPI) {
@@ -265,6 +289,12 @@ if (window.novaAPI) {
   window.novaAPI.onError(showError);
   window.novaAPI.onAudio(({ data }) => playAudio(data));
   window.novaAPI.onHand(({ hands }) => drawHands(hands));
+  window.novaAPI.onWebcamStatus((status) => {
+    elements.webcamStatus.textContent = status;
+    if (status === 'Webcam 6DoF off') {
+      renderWebcamMode(false, status);
+    }
+  });
   window.novaAPI.getState().then(renderState).catch((error) => showError(error.message));
 } else {
   renderState({ status: 'stopped', port: 8765, clients: [] });

@@ -14,6 +14,7 @@ add_library(driver_nova_vr SHARED
     src/hmd_driver_factory.cpp
     src/device_provider.cpp
     src/hmd_device_driver.cpp
+    src/controller_device_driver.cpp
 )
 
 target_compile_features(driver_nova_vr PRIVATE cxx_std_17)

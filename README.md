@@ -84,6 +84,12 @@ CI builds and packages the driver as `nova-vr-openvr-driver.zip`, embeds it in t
 
 This driver is experimental, is not official Valve software, and must be tested on your SteamVR PC.
 
+## Webcam 6DoF (experimental)
+
+Enable **Use SteamVR display**, then enable **Enable webcam 6DoF** in the PC dashboard. The PC webcam uses MediaPipe face landmarks for an experimental HMD position/rotation and hand landmarks for left/right controller poses. Camera access starts only after you enable the toggle, and pose packets stay on loopback.
+
+Webcam tracking is approximate and depends on lighting, camera placement, and keeping your face and hands visible. It is not a substitute for precision inside-out tracking. The face and hand models are MediaPipe models distributed under Apache-2.0; the PC runtime is packaged locally and does not require a CDN.
+
 ## CI artifacts
 
 The GitHub Actions workflow builds both variants:
@@ -97,6 +103,7 @@ For pull requests, download the artifacts from the workflow run's **Artifacts** 
 ## Verification
 
 ```bash
+npm run prepare:webcam
 npm run check
 npm test
 ```

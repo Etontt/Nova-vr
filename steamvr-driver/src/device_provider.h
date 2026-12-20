@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "hmd_device_driver.h"
+#include "controller_device_driver.h"
 #include "openvr_driver.h"
 
 class NovaDeviceProvider final : public vr::IServerTrackedDeviceProvider {
@@ -17,4 +18,6 @@ public:
 
 private:
     std::unique_ptr<NovaHmdDevice> hmdDevice_;
+    std::unique_ptr<NovaControllerDevice> leftController_;
+    std::unique_ptr<NovaControllerDevice> rightController_;
 };
