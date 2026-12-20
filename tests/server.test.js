@@ -146,3 +146,19 @@ test('orientation validation rejects malformed values', () => {
   assert.equal(validOrientation({ yaw: 10, pitch: 100, roll: 30 }), false);
   assert.equal(validOrientation({ yaw: '10', pitch: 20, roll: 30 }), false);
 });
+
+test('direct-mode frames broadcast a side-by-side layout before video', { timeout: 5000 }, async (t) => {
+  const server = await startServer(t);
+  const webSocket = await connect(server.getState().port);
+  const pairedMessage = nextMessage(webSocket);
+  webSocket.send(JSON.stringify({ type: 'pair', code: '123456', deviceName: 'Test Phone' }));
+  await pairedMessage;
+
+  const frame = Buffer.from([255, 216, 255, 217]);
+  const layoutPromise = nextMessage(webSocket);
+  const binaryPromise = nextBinaryMessage(webSocket);
+  assert.equal(server.sendFrame(frame, { sideBySide: true }), true);
+  assert.deepEqual(JSON.parse(await layoutPromise), { type: 'video-layout', sideBySide: true });
+  assert.deepEqual(await binaryPromise, frame);
+  webSocket.close();
+});

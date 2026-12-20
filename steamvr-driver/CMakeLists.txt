@@ -14,11 +14,12 @@ add_library(driver_nova_vr SHARED
     src/hmd_driver_factory.cpp
     src/device_provider.cpp
     src/hmd_device_driver.cpp
+    src/direct_mode_component.cpp
 )
 
 target_compile_features(driver_nova_vr PRIVATE cxx_std_17)
 target_include_directories(driver_nova_vr PRIVATE ${OPENVR_SDK_DIR}/headers)
-target_link_libraries(driver_nova_vr PRIVATE ${OPENVR_SDK_DIR}/lib/win64/openvr_api.lib ws2_32)
+target_link_libraries(driver_nova_vr PRIVATE ${OPENVR_SDK_DIR}/lib/win64/openvr_api.lib ws2_32 d3d11 dxgi)
 
 set_target_properties(driver_nova_vr PROPERTIES
     PREFIX ""

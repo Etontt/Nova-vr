@@ -8,7 +8,8 @@
 #include <cstring>
 
 NovaHmdDevice::NovaHmdDevice()
-    : displayComponent_(std::make_unique<NovaDisplayComponent>()) {
+    : displayComponent_(std::make_unique<NovaDisplayComponent>()),
+      directModeComponent_(std::make_unique<NovaDirectModeComponent>()) {
 }
 
 vr::EVRInitError NovaHmdDevice::Activate(uint32_t unObjectId) {
@@ -21,7 +22,7 @@ vr::EVRInitError NovaHmdDevice::Activate(uint32_t unObjectId) {
     vr::VRProperties()->SetFloatProperty(container, vr::Prop_UserIpdMeters_Float, ipd);
     vr::VRProperties()->SetFloatProperty(container, vr::Prop_DisplayFrequency_Float, 90.0f);
     vr::VRProperties()->SetFloatProperty(container, vr::Prop_SecondsFromVsyncToPhotons_Float, 0.11f);
-    vr::VRProperties()->SetBoolProperty(container, vr::Prop_IsOnDesktop_Bool, true);
+    vr::VRProperties()->SetBoolProperty(container, vr::Prop_IsOnDesktop_Bool, false);
     vr::VRProperties()->SetBoolProperty(container, vr::Prop_DisplayDebugMode_Bool, true);
     poseThread_ = std::thread(&NovaHmdDevice::PoseUpdateThread, this);
     receiveThread_ = std::thread(&NovaHmdDevice::ReceivePoseThread, this);
@@ -34,6 +35,9 @@ void NovaHmdDevice::EnterStandby() {
 void* NovaHmdDevice::GetComponent(const char* pchComponentNameAndVersion) {
     if (std::strcmp(pchComponentNameAndVersion, vr::IVRDisplayComponent_Version) == 0) {
         return displayComponent_.get();
+    }
+    if (std::strcmp(pchComponentNameAndVersion, vr::IVRDriverDirectModeComponent_Version) == 0) {
+        return directModeComponent_.get();
     }
     return nullptr;
 }
@@ -174,7 +178,7 @@ void NovaDisplayComponent::GetWindowBounds(int32_t* pnX, int32_t* pnY, uint32_t*
 }
 
 bool NovaDisplayComponent::IsDisplayOnDesktop() {
-    return true;
+    return false;
 }
 
 bool NovaDisplayComponent::IsDisplayRealDisplay() {
@@ -182,7 +186,7 @@ bool NovaDisplayComponent::IsDisplayRealDisplay() {
 }
 
 void NovaDisplayComponent::GetRecommendedRenderTargetSize(uint32_t* pnWidth, uint32_t* pnHeight) {
-    *pnWidth = windowWidth_;
+    *pnWidth = windowWidth_ / 2;
     *pnHeight = windowHeight_;
 }
 

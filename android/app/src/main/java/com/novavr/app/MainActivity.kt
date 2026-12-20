@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
             onStatus = { status -> runOnUiThread { connectButton.text = status } },
             onPaired = { runOnUiThread { showVr() } },
             onFrame = { data -> receiveFrame(data) },
+            onLayout = { sideBySide -> runOnUiThread { vrView.setSideBySide(sideBySide) } },
             onError = { message -> runOnUiThread { showConnection(message) } },
             onDisconnect = { message -> runOnUiThread { showConnection(message) } }
         )

@@ -1,7 +1,9 @@
-const { app, BrowserWindow, desktopCapturer, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const dgram = require('node:dgram');
 const path = require('node:path');
+const jpeg = require('jpeg-js');
 const { createNovaServer } = require('./server');
+const { createDirectModeServer } = require('./direct-mode-server');
 
 let mainWindow = null;
 let sceneWindow = null;
@@ -9,6 +11,7 @@ let server = null;
 let currentPort = 8765;
 let steamVrMode = false;
 let poseSocket = null;
+let directModeServer = null;
 
 function sendState(state) {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -33,16 +36,38 @@ async function captureScene() {
   return image.toJPEG(80);
 }
 
-async function captureSteamVrFrame() {
-  const sources = await desktopCapturer.getSources({
-    types: ['window'],
-    thumbnailSize: { width: 1280, height: 720 }
-  });
-  const source = sources.find((item) => /steamvr|vrcompositor|openvr|nova vr/i.test(item.name));
-  if (!source || source.thumbnail.isEmpty()) {
-    return null;
+function receiveDirectModeFrame(frame) {
+  if (!steamVrMode || !server) {
+    return;
   }
-  return source.thumbnail.toJPEG(80);
+  try {
+    const encoded = jpeg.encode({
+      data: frame.data,
+      width: frame.width,
+      height: frame.height
+    }, 82);
+    server.sendFrame(encoded.data, { sideBySide: true });
+  } catch (error) {
+    sendError(`Could not encode the SteamVR frame: ${error.message}`);
+  }
+}
+
+async function startDirectModeServer() {
+  if (directModeServer) {
+    return;
+  }
+  const nextServer = createDirectModeServer({ host: '127.0.0.1', port: 8767 });
+  nextServer.on('frame', receiveDirectModeFrame);
+  nextServer.on('server-error', (error) => sendError(error.message));
+  directModeServer = nextServer;
+  try {
+    await nextServer.start();
+  } catch (error) {
+    if (directModeServer === nextServer) {
+      directModeServer = null;
+    }
+    sendError(`SteamVR video bridge could not start: ${error.message}`);
+  }
 }
 
 function sendPoseToDriver(orientation) {
@@ -62,6 +87,10 @@ function sendPoseToDriver(orientation) {
 
 function setSteamVrMode(enabled) {
   steamVrMode = enabled;
+  server?.setVideoLayout({ sideBySide: enabled });
+  if (enabled && !directModeServer) {
+    startDirectModeServer();
+  }
   if (!enabled && poseSocket) {
     poseSocket.close();
     poseSocket = null;
@@ -74,7 +103,10 @@ async function startServer(port) {
     server = null;
   }
   const nextServer = createNovaServer({ port, host: '0.0.0.0' });
-  nextServer.setFrameProvider(() => steamVrMode ? captureSteamVrFrame() : captureScene());
+  nextServer.setFrameProvider(() => steamVrMode ? null : captureScene());
+  if (steamVrMode) {
+    nextServer.setVideoLayout({ sideBySide: true });
+  }
   nextServer.on('state', sendState);
   nextServer.on('orientation', sendPoseToDriver);
   nextServer.on('server-error', (error) => sendError(error.message));
@@ -146,6 +178,7 @@ app.whenReady().then(async () => {
   } catch (error) {
     sendError(error.message);
   }
+  await startDirectModeServer();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -184,5 +217,8 @@ app.on('will-quit', () => {
   }
   if (server) {
     server.stop();
+  }
+  if (directModeServer) {
+    directModeServer.stop();
   }
 });

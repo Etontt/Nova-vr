@@ -14,6 +14,7 @@ class NovaClient(
     private val onStatus: (String) -> Unit,
     private val onPaired: () -> Unit,
     private val onFrame: (ByteArray) -> Unit,
+    private val onLayout: (Boolean) -> Unit,
     private val onError: (String) -> Unit,
     private val onDisconnect: (String) -> Unit
 ) {
@@ -48,6 +49,7 @@ class NovaClient(
                     val message = JSONObject(text)
                     when (message.optString("type")) {
                         "paired" -> onPaired()
+                        "video-layout" -> onLayout(message.optBoolean("sideBySide", false))
                         "error" -> {
                             failed = true
                             onError(message.optString("message", "The PC rejected the connection."))

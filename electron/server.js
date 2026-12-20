@@ -61,6 +61,7 @@ function createNovaServer(options = {}) {
   let port = options.port ?? 8765;
   let pairingCode = options.pairingCode ?? generatePairingCode();
   let frameProvider = options.frameProvider ?? null;
+  let videoLayout = null;
   let orientation = { yaw: 0, pitch: 0, roll: 0 };
   let started = false;
   let capturing = false;
@@ -95,6 +96,46 @@ function createNovaServer(options = {}) {
     return [...clients].filter((client) => client.authenticated);
   }
 
+  function layoutMessage() {
+    return JSON.stringify({
+      type: 'video-layout',
+      sideBySide: videoLayout?.sideBySide ?? false
+    });
+  }
+
+  function setVideoLayout(layout) {
+    const next = layout ? { sideBySide: Boolean(layout.sideBySide) } : null;
+    const changed = JSON.stringify(videoLayout) !== JSON.stringify(next);
+    videoLayout = next;
+    if (changed && (videoLayout || layout === null)) {
+      for (const client of authenticatedClients()) {
+        if (client.ws.readyState === WebSocket.OPEN) {
+          client.ws.send(layoutMessage());
+        }
+      }
+    }
+  }
+
+  function sendFrame(frame, layout) {
+    if (!Buffer.isBuffer(frame) || frame.length === 0) {
+      return false;
+    }
+    if (arguments.length > 1) {
+      setVideoLayout(layout);
+    }
+    let sent = false;
+    for (const client of authenticatedClients()) {
+      if (client.ws.readyState === WebSocket.OPEN) {
+        client.ws.send(frame, { binary: true });
+        sent = true;
+      }
+    }
+    if (sent) {
+      framesSinceSample += 1;
+    }
+    return sent;
+  }
+
   function getState() {
     return {
       status: started ? 'running' : 'stopped',
@@ -125,6 +166,9 @@ function createNovaServer(options = {}) {
       ? message.deviceName.trim().slice(0, 40)
       : 'Android Phone';
     client.ws.send(JSON.stringify({ type: 'paired', protocol: PROTOCOL_VERSION }));
+    if (videoLayout) {
+      client.ws.send(layoutMessage());
+    }
     emitState();
   }
 
@@ -207,13 +251,8 @@ function createNovaServer(options = {}) {
     capturing = true;
     try {
       const frame = await frameProvider();
-      if (Buffer.isBuffer(frame) && frame.length > 0 && authenticatedClients().length > 0) {
-        for (const client of authenticatedClients()) {
-          if (client.ws.readyState === WebSocket.OPEN) {
-            client.ws.send(frame, { binary: true });
-          }
-        }
-        framesSinceSample += 1;
+      if (authenticatedClients().length > 0) {
+        sendFrame(frame);
       }
     } catch (error) {
       events.emit('server-error', error);
@@ -296,6 +335,8 @@ function createNovaServer(options = {}) {
     stop,
     getState,
     setFrameProvider,
+    setVideoLayout,
+    sendFrame,
     regeneratePairingCode
   });
 }
