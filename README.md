@@ -74,7 +74,7 @@ The GitHub Actions workflow builds both variants:
 - `nova-vr-android-apk`: debug Android APK
 - `nova-vr-windows-exe`: Windows NSIS installer
 
-Open the workflow run for a pull request or push and download the artifacts from its **Artifacts** section.
+For pull requests, download the artifacts from the workflow run's **Artifacts** section. After a push to `main`, the release job creates or updates the versioned GitHub Release—currently `v1.0.0`—and attaches both the APK and EXE.
 
 ## Verification
 
