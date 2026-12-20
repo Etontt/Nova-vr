@@ -58,11 +58,29 @@ jobs:
           name: nova-vr-windows-exe
           path: dist-windows/*.exe
 
+  driver:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone OpenVR SDK
+        run: git clone --depth 1 https://github.com/ValveSoftware/openvr.git "$env:RUNNER_TEMP/openvr"
+      - name: Configure OpenVR driver
+        run: cmake -S steamvr-driver -B steamvr-driver/build -A x64 "-DOPENVR_SDK_DIR=$env:RUNNER_TEMP/openvr"
+      - name: Build OpenVR driver
+        run: cmake --build steamvr-driver/build --config Release
+      - name: Package OpenVR driver
+        run: Compress-Archive -Path steamvr-driver/build/output/drivers/nova_vr/* -DestinationPath nova-vr-openvr-driver.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-vr-openvr-driver
+          path: nova-vr-openvr-driver.zip
+
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs:
       - android
       - windows
+      - driver
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,20 +90,20 @@ jobs:
         with:
           path: release-artifacts
           merge-multiple: true
-      - name: Attach APK and EXE to the GitHub Release
+      - name: Attach app and OpenVR driver to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           TAG="v$VERSION"
-          mapfile -t ASSETS < <(find release-artifacts -type f \( -name '*.apk' -o -name '*.exe' \) | sort)
-          if [ "${#ASSETS[@]}" -ne 2 ]; then
-            echo "Expected one APK and one EXE, found ${#ASSETS[@]} asset(s)"
+          mapfile -t ASSETS < <(find release-artifacts -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.zip' \) | sort)
+          if [ "${#ASSETS[@]}" -ne 3 ]; then
+            echo "Expected one APK, one EXE, and one OpenVR driver ZIP, found ${#ASSETS[@]} asset(s)"
             exit 1
           fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" "${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --title "Nova VR $TAG" --notes "Nova VR Android and Windows companion apps. SteamVR-style local prototype." --target main
+            gh release create "$TAG" "${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --title "Nova VR $TAG" --notes "Nova VR Android and Windows companion apps with an experimental custom OpenVR driver." --target main
           fi

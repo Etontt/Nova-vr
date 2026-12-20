@@ -71,12 +71,26 @@ npm run dist
 
 The installer is written to `dist-windows/Nova-VR-Setup-1.0.0.exe`.
 
+## Custom OpenVR driver (experimental)
+
+The `steamvr-driver/` directory contains a Windows OpenVR HMD driver built against Valve's official OpenVR SDK. It receives phone orientation over loopback UDP and exposes a desktop display for Nova VR color capture.
+
+CI builds and packages the driver as `nova-vr-openvr-driver.zip`. To install it manually:
+
+1. Extract the driver ZIP.
+2. Open SteamVR's `bin\win64` directory and run `vrpathreg.exe adddriver <extracted-path>\nova_vr`.
+3. Restart SteamVR and select the **Nova VR OpenVR HMD**.
+4. In the Nova VR PC app, enable **Use SteamVR display**, then connect the phone.
+
+This driver is experimental, is not official Valve software, and must be tested on your SteamVR PC.
+
 ## CI artifacts
 
 The GitHub Actions workflow builds both variants:
 
 - `nova-vr-android-apk`: debug Android APK
 - `nova-vr-windows-exe`: Windows NSIS installer
+- `nova-vr-openvr-driver`: experimental custom OpenVR driver ZIP
 
 For pull requests, download the artifacts from the workflow run's **Artifacts** section. After a push to `main`, the release job creates or updates the versioned GitHub Release—currently `v1.0.0`—and attaches both the APK and EXE.
 

@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, desktopCapturer, ipcMain } = require('electron');
+const dgram = require('node:dgram');
 const path = require('node:path');
 const { createNovaServer } = require('./server');
 
@@ -6,6 +7,8 @@ let mainWindow = null;
 let sceneWindow = null;
 let server = null;
 let currentPort = 8765;
+let steamVrMode = false;
+let poseSocket = null;
 
 function sendState(state) {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -30,14 +33,50 @@ async function captureScene() {
   return image.toJPEG(80);
 }
 
+async function captureSteamVrFrame() {
+  const sources = await desktopCapturer.getSources({
+    types: ['window'],
+    thumbnailSize: { width: 1280, height: 720 }
+  });
+  const source = sources.find((item) => /steamvr|vrcompositor|openvr|nova vr/i.test(item.name));
+  if (!source || source.thumbnail.isEmpty()) {
+    return null;
+  }
+  return source.thumbnail.toJPEG(80);
+}
+
+function sendPoseToDriver(orientation) {
+  if (!steamVrMode) {
+    return;
+  }
+  if (!poseSocket) {
+    poseSocket = dgram.createSocket('udp4');
+    poseSocket.on('error', () => {});
+  }
+  const packet = Buffer.alloc(12);
+  packet.writeFloatLE(orientation.yaw, 0);
+  packet.writeFloatLE(orientation.pitch, 4);
+  packet.writeFloatLE(orientation.roll, 8);
+  poseSocket.send(packet, 8766, '127.0.0.1');
+}
+
+function setSteamVrMode(enabled) {
+  steamVrMode = enabled;
+  if (!enabled && poseSocket) {
+    poseSocket.close();
+    poseSocket = null;
+  }
+}
+
 async function startServer(port) {
   if (server) {
     await server.stop();
     server = null;
   }
   const nextServer = createNovaServer({ port, host: '0.0.0.0' });
-  nextServer.setFrameProvider(captureScene);
+  nextServer.setFrameProvider(() => steamVrMode ? captureSteamVrFrame() : captureScene());
   nextServer.on('state', sendState);
+  nextServer.on('orientation', sendPoseToDriver);
   nextServer.on('server-error', (error) => sendError(error.message));
   nextServer.on('audio', ({ data }) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -128,6 +167,11 @@ ipcMain.handle('nova:restart', async (_event, port) => {
 
 ipcMain.handle('nova:regenerate', () => server?.regeneratePairingCode());
 
+ipcMain.handle('nova:steamvr-mode', (_event, enabled) => {
+  setSteamVrMode(Boolean(enabled));
+  return steamVrMode;
+});
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
@@ -135,6 +179,9 @@ app.on('window-all-closed', () => {
 });
 
 app.on('will-quit', () => {
+  if (poseSocket) {
+    poseSocket.close();
+  }
   if (server) {
     server.stop();
   }

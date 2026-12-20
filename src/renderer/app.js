@@ -12,6 +12,8 @@ const elements = {
   handStatus: document.getElementById('hand-status'),
   audioStatus: document.getElementById('audio-status'),
   enableAudio: document.getElementById('enable-audio'),
+  steamVrButton: document.getElementById('steamvr-mode'),
+  steamVrStatus: document.getElementById('steamvr-status'),
   error: document.getElementById('error-message')
 };
 
@@ -229,6 +231,29 @@ elements.pairingCode.addEventListener('click', async () => {
   try {
     await window.novaAPI.regenerate();
   } catch (error) {
+    showError(error.message);
+  }
+});
+
+let steamVrMode = false;
+
+function renderSteamVrMode() {
+  elements.steamVrStatus.textContent = steamVrMode ? 'SteamVR mode on' : 'SteamVR mode off';
+  elements.steamVrButton.textContent = steamVrMode ? 'Use Nova scene' : 'Use SteamVR display';
+  elements.steamVrButton.classList.toggle('active', steamVrMode);
+}
+
+elements.steamVrButton.addEventListener('click', async () => {
+  if (!window.novaAPI) {
+    showError('Open Nova VR through the Electron PC app.');
+    return;
+  }
+  steamVrMode = !steamVrMode;
+  try {
+    await window.novaAPI.setSteamVrMode(steamVrMode);
+    renderSteamVrMode();
+  } catch (error) {
+    steamVrMode = !steamVrMode;
     showError(error.message);
   }
 });
