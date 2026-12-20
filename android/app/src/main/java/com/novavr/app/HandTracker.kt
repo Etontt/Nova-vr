@@ -48,9 +48,7 @@ class HandTracker(
             val tracker = landmarker ?: return
             val bitmap = imageProxy.toBitmap()
             try {
-                val image = BitmapImageBuilder(bitmap)
-                    .setRotation(imageProxy.imageInfo.rotationDegrees)
-                    .build()
+                val image = BitmapImageBuilder(bitmap).build()
                 try {
                     val result = tracker.detect(image)
                     val hands = result.landmarks().map { hand ->
