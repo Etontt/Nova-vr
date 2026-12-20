@@ -2,7 +2,7 @@
 
 Nova VR is a separate Android phone app and Windows PC companion for a SteamVR-style, same-Wi-Fi VR prototype. The PC app streams a built-in animated Nova scene to the phone. The phone renders a stereo view and sends device orientation back to the PC.
 
-This is not an official SteamVR driver and does not stream SteamVR games yet.
+This is not an official SteamVR driver and does not stream SteamVR games yet. Valve SteamVR does not natively support Android phones as VR headsets; SteamVR phone streaming requires a third-party OpenVR driver or a custom driver.
 
 ## Features
 
@@ -13,13 +13,15 @@ This is not an official SteamVR driver and does not stream SteamVR games yet.
 - Stereo phone rendering with orientation-based viewing
 - Phone recentering and disconnect controls
 - PC connection, device, FPS, and orientation readouts
+- Camera hand tracking with landmarks streamed to the PC
+- Microphone PCM audio streamed to the PC after pairing
 
 ## Project structure
 
 - `electron/`: Windows PC application and local streaming server
 - `src/renderer/`: PC dashboard
 - `src/scene/`: animated scene streamed to the phone
-- `android/`: native Android application with a WebView VR client
+- `android/`: native Kotlin Android client with camera hand tracking, microphone capture, WebSocket streaming, and stereo rendering
 - `tests/`: loopback-only server tests
 - `.github/workflows/`: APK and EXE build jobs
 
@@ -53,6 +55,8 @@ The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 4. Enter the PC IP address, port `8765`, and the six-digit pairing code.
 5. Tap **Connect to PC**. Allow the Windows firewall prompt only for private networks if Windows asks.
 6. Move the phone to look around. Use **Recenter** to reset the viewing direction.
+7. Allow camera and microphone access when Android asks. Hand landmarks appear in the PC capture panel.
+8. Click **Enable PC audio** in the PC dashboard to hear microphone audio from the paired phone.
 
 If the firewall blocks the connection, allow Nova VR on private networks only. Do not expose the PC server to the public internet.
 

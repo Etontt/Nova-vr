@@ -13,5 +13,15 @@ contextBridge.exposeInMainWorld('novaAPI', {
     const listener = (_event, message) => callback(message);
     ipcRenderer.on('nova:error', listener);
     return () => ipcRenderer.removeListener('nova:error', listener);
+  },
+  onAudio: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('nova:audio', listener);
+    return () => ipcRenderer.removeListener('nova:audio', listener);
+  },
+  onHand: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('nova:hand', listener);
+    return () => ipcRenderer.removeListener('nova:hand', listener);
   }
 });

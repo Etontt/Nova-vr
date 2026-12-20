@@ -102,6 +102,33 @@ test('paired clients receive orientation updates and binary frames', { timeout: 
   webSocket.close();
 });
 
+test('paired clients can send hand landmarks and PCM audio', { timeout: 5000 }, async (t) => {
+  const server = await startServer(t);
+  const webSocket = await connect(server.getState().port);
+  const pairedMessage = nextMessage(webSocket);
+  webSocket.send(JSON.stringify({ type: 'pair', code: '123456', deviceName: 'Test Phone' }));
+  await pairedMessage;
+
+  const landmarks = Array.from({ length: 21 }, (_, index) => ({
+    x: index / 21,
+    y: 0.5,
+    z: 0
+  }));
+  const handPromise = once(server, 'hand');
+  webSocket.send(JSON.stringify({ type: 'hand', hands: [{ landmarks }] }));
+  const [hand] = await handPromise;
+  assert.equal(hand.deviceName, 'Test Phone');
+  assert.equal(hand.hands[0].landmarks.length, 21);
+
+  const pcm = Buffer.from([1, 0, 2, 0, 3, 0]);
+  const audioPromise = once(server, 'audio');
+  webSocket.send(pcm, { binary: true });
+  const [audio] = await audioPromise;
+  assert.equal(audio.deviceName, 'Test Phone');
+  assert.deepEqual(audio.data, pcm);
+  webSocket.close();
+});
+
 test('invalid pairing codes are rejected', { timeout: 5000 }, async (t) => {
   const server = await startServer(t);
   const webSocket = await connect(server.getState().port);
