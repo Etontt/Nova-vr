@@ -192,7 +192,7 @@ class MainActivity : Activity() {
 
         connectionScreen = ScrollView(this)
         connectionScreen.setBackgroundColor(Color.rgb(7, 11, 20))
-        connectionScreen.fillViewport = true
+        connectionScreen.setFillViewport(true)
         val connectionLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -437,7 +437,7 @@ class MainActivity : Activity() {
     private fun makeButton(label: String, primary: Boolean = true): Button {
         return Button(this).apply {
             text = label
-            textAllCaps = false
+            setAllCaps(false)
             textSize = 15f
             setTextColor(Color.WHITE)
             background = if (primary) {
