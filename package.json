@@ -24,6 +24,7 @@
     "files": [
       "electron/**/*",
       "src/**/*",
+      "driver-package/**/*",
       "package.json"
     ],
     "directories": {
