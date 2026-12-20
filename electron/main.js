@@ -39,6 +39,16 @@ async function startServer(port) {
   nextServer.setFrameProvider(captureScene);
   nextServer.on('state', sendState);
   nextServer.on('server-error', (error) => sendError(error.message));
+  nextServer.on('audio', ({ data }) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('nova:audio', { data: data.toString('base64') });
+    }
+  });
+  nextServer.on('hand', (payload) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('nova:hand', payload);
+    }
+  });
   server = nextServer;
   try {
     const state = await nextServer.start();

@@ -116,6 +116,28 @@
         </div>
         <div id="device-list" class="device-list"><div class="empty-state">No phones connected yet.</div></div>
       </section>
+
+      <section class="card capture-card">
+        <div class="card-heading">
+          <div>
+            <p class="eyebrow">CAPTURE</p>
+            <h2>Hand tracking & microphone</h2>
+          </div>
+          <button id="enable-audio" class="secondary-button">Enable PC audio</button>
+        </div>
+        <div class="capture-grid">
+          <div>
+            <div class="field-label">Hand landmarks</div>
+            <canvas id="hand-canvas" class="hand-canvas" width="640" height="360"></canvas>
+            <div id="hand-status" class="capture-value">No hand data</div>
+          </div>
+          <div>
+            <div class="field-label">Microphone</div>
+            <div id="audio-status" class="capture-value">PC audio disabled</div>
+            <p class="hint">Enable PC audio, then speak into the paired phone.</p>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer>

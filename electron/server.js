@@ -39,6 +39,21 @@ function validOrientation(value) {
     && Math.abs(value.roll) <= 180;
 }
 
+function sanitizeHands(value) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.slice(0, 2).map((hand) => ({
+    landmarks: Array.isArray(hand?.landmarks)
+      ? hand.landmarks.slice(0, 21).map((landmark) => ({
+          x: Number.isFinite(landmark?.x) ? landmark.x : 0,
+          y: Number.isFinite(landmark?.y) ? landmark.y : 0,
+          z: Number.isFinite(landmark?.z) ? landmark.z : 0
+        }))
+      : []
+  }));
+}
+
 function createNovaServer(options = {}) {
   const events = new EventEmitter();
   const clients = new Set();
@@ -134,7 +149,14 @@ function createNovaServer(options = {}) {
     };
     clients.add(client);
 
-    webSocket.on('message', (raw) => {
+    webSocket.on('message', (raw, isBinary) => {
+      if (isBinary) {
+        if (client.authenticated && raw.length > 0 && raw.length <= 8192) {
+          events.emit('audio', { deviceName: client.deviceName, data: raw });
+        }
+        return;
+      }
+
       let message;
       try {
         message = JSON.parse(raw.toString());
@@ -156,6 +178,13 @@ function createNovaServer(options = {}) {
           roll: message.roll
         };
         events.emit('orientation', { ...orientation });
+      }
+
+      if (message.type === 'hand') {
+        events.emit('hand', {
+          deviceName: client.deviceName,
+          hands: sanitizeHands(message.hands)
+        });
       }
     });
 

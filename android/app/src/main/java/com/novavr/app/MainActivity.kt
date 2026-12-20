@@ -1,7 +1,10 @@
 package com.novavr.app
 
-import android.app.Activity
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.ComponentActivity
+import androidx.camera.view.PreviewView
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
@@ -26,7 +29,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var connectionScreen: ScrollView
     private lateinit var vrScreen: FrameLayout
     private lateinit var vrView: VrView
@@ -38,12 +41,18 @@ class MainActivity : Activity() {
     private lateinit var connectionStatus: TextView
     private lateinit var motionReadout: TextView
     private lateinit var waitingMessage: TextView
+    private lateinit var previewView: PreviewView
+    private lateinit var handStatus: TextView
+    private lateinit var micStatus: TextView
     private lateinit var novaClient: NovaClient
     private lateinit var sensorManager: SensorManager
+    private lateinit var captureController: CaptureController
+    @Volatile
     private var paired = false
     private var currentOrientation = Orientation(0f, 0f, 0f)
     private var referenceOrientation: Orientation? = null
     private var lastOrientationSent = 0L
+    private var lastHandSent = 0L
     private val preferences by lazy { getSharedPreferences("nova-vr", Context.MODE_PRIVATE) }
 
     private val sensorListener = object : SensorEventListener {
@@ -91,6 +100,16 @@ class MainActivity : Activity() {
         )
         pcIpInput.setText(preferences.getString("pcIp", ""))
         pcPortInput.setText(preferences.getString("pcPort", "8765"))
+        captureController = CaptureController(
+            activity = this,
+            previewView = previewView,
+            onHandResult = { result -> onHandTrackingResult(result) },
+            onHandStatus = { status -> runOnUiThread { handStatus.text = status } },
+            onMicStatus = { status -> runOnUiThread { micStatus.text = status } },
+            onAudio = { data -> novaClient.sendAudio(data) },
+            isPaired = { paired }
+        )
+        ensurePermissions()
     }
 
     override fun onResume() {
@@ -99,14 +118,25 @@ class MainActivity : Activity() {
         if (rotationSensor != null) {
             sensorManager.registerListener(sensorListener, rotationSensor, SensorManager.SENSOR_DELAY_GAME)
         }
+        if (::captureController.isInitialized) {
+            captureController.startCamera()
+            captureController.startMicrophone()
+        }
     }
 
     override fun onPause() {
+        if (::captureController.isInitialized) {
+            captureController.stopCamera()
+            captureController.stopMicrophone()
+        }
         sensorManager.unregisterListener(sensorListener)
         super.onPause()
     }
 
     override fun onDestroy() {
+        if (::captureController.isInitialized) {
+            captureController.close()
+        }
         if (::novaClient.isInitialized) {
             novaClient.close()
         }
@@ -154,6 +184,7 @@ class MainActivity : Activity() {
 
     private fun showVr() {
         paired = true
+        captureController.startMicrophone()
         connectionScreen.visibility = View.GONE
         vrScreen.visibility = View.VISIBLE
         connectionStatus.text = "Connected"
@@ -162,6 +193,7 @@ class MainActivity : Activity() {
 
     private fun showConnection(message: String) {
         paired = false
+        captureController.stopMicrophone()
         vrScreen.visibility = View.GONE
         connectionScreen.visibility = View.VISIBLE
         connectionError.text = message
@@ -183,6 +215,56 @@ class MainActivity : Activity() {
         runOnUiThread {
             vrView.setFrame(bitmap)
             waitingMessage.visibility = View.GONE
+        }
+    }
+
+    private fun ensurePermissions() {
+        val required = mutableListOf<String>()
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            required.add(Manifest.permission.CAMERA)
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            required.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (required.isNotEmpty()) {
+            requestPermissions(required.toTypedArray(), REQUEST_CAPTURE_PERMISSIONS)
+            return
+        }
+        captureController.startCamera()
+        captureController.startMicrophone()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_CAPTURE_PERMISSIONS) return
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            captureController.startCamera()
+        } else {
+            handStatus.text = "Camera permission denied"
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            captureController.startMicrophone()
+        } else {
+            micStatus.text = "Microphone permission denied"
+        }
+    }
+
+    private fun onHandTrackingResult(result: HandTrackingResult) {
+        runOnUiThread {
+            handStatus.text = if (result.hands.isEmpty()) {
+                "No hands detected"
+            } else {
+                "${result.hands.size} hand(s) detected"
+            }
+        }
+        val now = System.currentTimeMillis()
+        if (paired && now - lastHandSent >= 100) {
+            novaClient.sendHandTracking(result.hands)
+            lastHandSent = now
         }
     }
 
@@ -310,6 +392,25 @@ class MainActivity : Activity() {
             Color.rgb(127, 141, 163),
             false,
             18
+        )
+        addText(parent, "HAND TRACKING & MICROPHONE", 10f, Color.rgb(139, 155, 180), true, 24)
+        previewView = PreviewView(this)
+        parent.addView(
+            previewView,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180))
+                .apply { topMargin = dp(8) }
+        )
+        handStatus = makeText("Camera off", 12f, Color.rgb(148, 163, 184))
+        parent.addView(
+            handStatus,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(8) }
+        )
+        micStatus = makeText("Microphone off", 12f, Color.rgb(148, 163, 184))
+        parent.addView(
+            micStatus,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(4) }
         )
     }
 
@@ -485,5 +586,9 @@ class MainActivity : Activity() {
                     or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 )
         }
+    }
+
+    private companion object {
+        const val REQUEST_CAPTURE_PERMISSIONS = 1001
     }
 }

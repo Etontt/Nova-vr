@@ -6,6 +6,7 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -88,6 +89,32 @@ class NovaClient(
                 .put("yaw", yaw.toDouble())
                 .put("pitch", pitch.toDouble())
                 .put("roll", roll.toDouble())
+                .toString()
+        )
+    }
+
+    fun sendAudio(data: ByteArray) {
+        socket?.send(ByteString.of(*data))
+    }
+
+    fun sendHandTracking(hands: List<Hand>) {
+        val handsJson = JSONArray()
+        for (hand in hands) {
+            val landmarksJson = JSONArray()
+            for (landmark in hand.landmarks) {
+                landmarksJson.put(
+                    JSONObject()
+                        .put("x", landmark.x.toDouble())
+                        .put("y", landmark.y.toDouble())
+                        .put("z", landmark.z.toDouble())
+                )
+            }
+            handsJson.put(JSONObject().put("landmarks", landmarksJson))
+        }
+        socket?.send(
+            JSONObject()
+                .put("type", "hand")
+                .put("hands", handsJson)
                 .toString()
         )
     }

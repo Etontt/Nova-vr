@@ -147,7 +147,8 @@ footer {
   grid-column: 1;
 }
 
-.devices-card {
+.devices-card,
+.capture-card {
   grid-column: 1 / -1;
 }
 
@@ -456,6 +457,28 @@ footer {
   font-weight: 700;
 }
 
+.capture-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(220px, 0.6fr);
+  gap: 18px;
+}
+
+.hand-canvas {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 16 / 9;
+  border: 1px solid #24334c;
+  border-radius: 12px;
+  background: #080f1d;
+}
+
+.capture-value {
+  margin-top: 10px;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
 footer {
   gap: 20px;
   padding: 18px 4px 0;
@@ -476,9 +499,14 @@ footer {
   .hero,
   .side-column,
   .setup-card,
-  .devices-card {
+  .devices-card,
+  .capture-card {
     grid-column: 1;
     grid-row: auto;
+  }
+
+  .capture-grid {
+    grid-template-columns: 1fr;
   }
 
   .steps {

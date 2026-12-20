@@ -8,6 +8,10 @@ const elements = {
   restart: document.getElementById('restart-server'),
   deviceStatus: document.getElementById('device-status'),
   deviceList: document.getElementById('device-list'),
+  handCanvas: document.getElementById('hand-canvas'),
+  handStatus: document.getElementById('hand-status'),
+  audioStatus: document.getElementById('audio-status'),
+  enableAudio: document.getElementById('enable-audio'),
   error: document.getElementById('error-message')
 };
 
@@ -28,6 +32,90 @@ const axes = {
     maximum: 180
   }
 };
+
+const HAND_CONNECTIONS = [
+  [0, 1], [1, 2], [2, 3], [3, 4],
+  [0, 5], [5, 6], [6, 7], [7, 8],
+  [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16],
+  [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]
+];
+const handContext = elements.handCanvas.getContext('2d');
+let audioContext = null;
+let nextAudioTime = 0;
+
+function drawHands(hands) {
+  const canvas = elements.handCanvas;
+  handContext.clearRect(0, 0, canvas.width, canvas.height);
+  handContext.fillStyle = '#080f1d';
+  handContext.fillRect(0, 0, canvas.width, canvas.height);
+  const colors = ['#a78bfa', '#22d3ee'];
+  (hands ?? []).slice(0, 2).forEach((hand, handIndex) => {
+    const landmarks = hand.landmarks ?? [];
+    const color = colors[handIndex];
+    handContext.strokeStyle = color;
+    handContext.fillStyle = color;
+    handContext.lineWidth = 3;
+    for (const [start, end] of HAND_CONNECTIONS) {
+      if (!landmarks[start] || !landmarks[end]) continue;
+      handContext.beginPath();
+      handContext.moveTo(landmarks[start].x * canvas.width, landmarks[start].y * canvas.height);
+      handContext.lineTo(landmarks[end].x * canvas.width, landmarks[end].y * canvas.height);
+      handContext.stroke();
+    }
+    for (const landmark of landmarks) {
+      handContext.beginPath();
+      handContext.arc(landmark.x * canvas.width, landmark.y * canvas.height, 5, 0, Math.PI * 2);
+      handContext.fill();
+    }
+  });
+  const count = (hands ?? []).reduce((total, hand) => total + (hand.landmarks?.length ?? 0), 0);
+  elements.handStatus.textContent = !hands || hands.length === 0
+    ? 'No hands detected'
+    : `${hands.length} hand(s) • ${count} landmarks`;
+}
+
+function base64ToSamples(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  const pcm = new Int16Array(bytes.buffer);
+  const samples = new Float32Array(pcm.length);
+  for (let index = 0; index < pcm.length; index += 1) {
+    samples[index] = pcm[index] / 32768;
+  }
+  return samples;
+}
+
+function playAudio(base64) {
+  if (!audioContext || audioContext.state !== 'running') return;
+  const samples = base64ToSamples(base64);
+  const buffer = audioContext.createBuffer(1, samples.length, 16000);
+  buffer.copyToChannel(samples, 0);
+  const source = audioContext.createBufferSource();
+  source.buffer = buffer;
+  source.connect(audioContext.destination);
+  const now = audioContext.currentTime;
+  if (nextAudioTime < now) nextAudioTime = now;
+  source.start(nextAudioTime);
+  nextAudioTime += buffer.duration;
+  elements.audioStatus.textContent = 'Receiving microphone audio';
+}
+
+elements.enableAudio.addEventListener('click', async () => {
+  try {
+    if (!audioContext) {
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    await audioContext.resume();
+    nextAudioTime = audioContext.currentTime;
+    elements.audioStatus.textContent = 'PC audio ready';
+  } catch (error) {
+    showError(error.message);
+  }
+});
 
 function showError(message) {
   elements.error.textContent = message;
@@ -145,9 +233,13 @@ elements.pairingCode.addEventListener('click', async () => {
   }
 });
 
+drawHands([]);
+
 if (window.novaAPI) {
   window.novaAPI.onState(renderState);
   window.novaAPI.onError(showError);
+  window.novaAPI.onAudio(({ data }) => playAudio(data));
+  window.novaAPI.onHand(({ hands }) => drawHands(hands));
   window.novaAPI.getState().then(renderState).catch((error) => showError(error.message));
 } else {
   renderState({ status: 'stopped', port: 8765, clients: [] });
