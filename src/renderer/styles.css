@@ -324,6 +324,16 @@ footer {
   opacity: 0.6;
 }
 
+.steamvr-button {
+  width: 100%;
+  margin: 12px 0 0;
+}
+
+.steamvr-button.active {
+  border-color: #8b5cf6;
+  background: #4c1d95;
+}
+
 .device-status {
   padding: 6px 10px;
   font-size: 11px;

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('novaAPI', {
   getState: () => ipcRenderer.invoke('nova:get-state'),
   restart: (port) => ipcRenderer.invoke('nova:restart', port),
   regenerate: () => ipcRenderer.invoke('nova:regenerate'),
+  setSteamVrMode: (enabled) => ipcRenderer.invoke('nova:steamvr-mode', enabled),
   onState: (callback) => {
     const listener = (_event, state) => callback(state);
     ipcRenderer.on('nova:state', listener);
