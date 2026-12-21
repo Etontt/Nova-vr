@@ -10,7 +10,7 @@ This is not an official SteamVR driver and does not stream SteamVR games yet. Va
 - Separate Android APK and Windows EXE builds
 - Same-Wi-Fi WebSocket streaming
 - Six-digit pairing code for each PC server session
-- Stereo phone rendering with orientation-based viewing
+- Stereo phone rendering with orientation-based viewing and per-eye lens mesh distortion
 - Phone recentering and disconnect controls
 - PC connection, device, FPS, and orientation readouts
 - Camera hand tracking with landmarks streamed to the PC
