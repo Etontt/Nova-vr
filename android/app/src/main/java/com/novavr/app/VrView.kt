@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.view.View
 
 data class Orientation(val yaw: Float, val pitch: Float, val roll: Float)
@@ -27,6 +26,7 @@ class VrView(context: Context) : View(context) {
         color = Color.argb(30, 255, 255, 255)
         strokeWidth = 2f
     }
+    private val lensVertices = FloatArray((MESH_COLUMNS + 1) * (MESH_ROWS + 1) * 2)
 
     fun setFrame(bitmap: Bitmap) {
         val previous = frame
@@ -85,10 +85,35 @@ class VrView(context: Context) : View(context) {
         val parallax = if (eye == 0) -4f else 4f
         val left = eye * halfWidth + (halfWidth - drawWidth) / 2f - yawOffset + parallax
         val top = (height - drawHeight) / 2f - pitchOffset
+        val center = LensPoint(eye * halfWidth + halfWidth / 2f, height / 2f)
+        val radiusX = halfWidth / 2f
+        val radiusY = height / 2f
+        var vertex = 0
+        for (row in 0..MESH_ROWS) {
+            val v = row.toFloat() / MESH_ROWS
+            for (column in 0..MESH_COLUMNS) {
+                val u = column.toFloat() / MESH_COLUMNS
+                val distorted = LensDistortion.distort(
+                    LensPoint(left + u * drawWidth, top + v * drawHeight),
+                    center,
+                    radiusX,
+                    radiusY,
+                    LENS_STRENGTH
+                )
+                lensVertices[vertex++] = distorted.x
+                lensVertices[vertex++] = distorted.y
+            }
+        }
         val save = canvas.save()
         canvas.clipRect(eye * halfWidth, 0f, (eye + 1) * halfWidth, height.toFloat())
-        canvas.drawBitmap(bitmap, null, RectF(left, top, left + drawWidth, top + drawHeight), bitmapPaint)
+        canvas.drawBitmapMesh(bitmap, MESH_COLUMNS, MESH_ROWS, lensVertices, 0, null, 0, bitmapPaint)
         canvas.restoreToCount(save)
+    }
+
+    companion object {
+        private const val MESH_COLUMNS = 32
+        private const val MESH_ROWS = 32
+        private const val LENS_STRENGTH = 0.22f
     }
 
     override fun onDetachedFromWindow() {
